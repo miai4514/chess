@@ -15,13 +15,72 @@ let reviewIndex = 0;
 let userArrows = [];
 let arrowStartSq = null;
 
+const SOUND_FILES = {
+    move: "/static/sounds/move-self.mp3",
+    capture: "/static/sounds/capture.mp3",
+    castle: "/static/sounds/castle.mp3",
+    promote: "/static/sounds/promote.mp3",
+    "game-end": "/static/sounds/game-end.mp3",
+};
+
+const audioCache = {};
+
+function playSound(kind) {
+    const src = SOUND_FILES[kind];
+    if (!src) return;
+
+    if (!audioCache[kind]) {
+        audioCache[kind] = new Audio(src);
+    }
+
+    const clip = audioCache[kind].cloneNode();
+    clip.volume = 0.7;
+    clip.play().catch(() => { });
+}
+
+function detectMoveSound(prevState, prevPos, newState) {
+    if (!prevState || !newState.moves) return null;
+    if (newState.moves.length <= prevState.moves.length) return null;
+
+    if (newState.status === "checkmate" || newState.status === "draw") {
+        return "game-end";
+    }
+
+    const lastUci = newState.moves[newState.moves.length - 1];
+    const fromSq = lastUci.slice(0, 2);
+    const toSq = lastUci.slice(2, 4);
+    const movedPiece = prevPos[fromSq];
+
+    if (lastUci.length === 5) {
+        return "promote";
+    }
+
+    if (
+        (movedPiece === "wK" || movedPiece === "bK") &&
+        Math.abs(fromSq.charCodeAt(0) - toSq.charCodeAt(0)) === 2
+    ) {
+        return "castle";
+    }
+
+    const isEnPassant =
+        movedPiece && movedPiece[1] === "P" && fromSq[0] !== toSq[0] && !prevPos[toSq];
+
+    if (prevPos[toSq] || isEnPassant) {
+        return "capture";
+    }
+
+    return "move";
+}
+
 const board = Chessboard("board", {
     draggable: true,
     position: "start",
     pieceTheme: "https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png",
     onDragStart: onDragStart,
     onDrop: onDrop,
+
 });
+
 
 window.addEventListener("resize", () => {
     board.resize();
@@ -414,6 +473,18 @@ function updateEvalBar(cp, text) {
 }
 
 function updateUI(state) {
+
+    const prevState = currentState;
+    const prevPos = board.position();
+    const soundKind = detectMoveSound(prevState, prevPos, state);
+
+    currentState = state;
+    selectedSquare = null;
+    clearArrows();
+
+    if (soundKind) {
+        playSound(soundKind);
+    }
     currentState = state;
     selectedSquare = null;
     clearArrows();
@@ -503,6 +574,23 @@ function exitReview() {
 }
 
 function navigateTo(target) {
+    if (reviewMode) {
+        const oldIdx = reviewIndex;
+        const max = analysisSteps.length - 1;
+        if (target === "first") showReviewStep(0);
+        else if (target === "prev") showReviewStep(reviewIndex - 1);
+        else if (target === "next") showReviewStep(reviewIndex + 1);
+        else if (target === "last") showReviewStep(max);
+        if (reviewIndex !== oldIdx) playSound("move");
+    } else if (currentState && currentState.fens) {
+        const oldIdx = viewIndex;
+        const max = currentState.fens.length - 1;
+        if (target === "first") showHistoryStep(0);
+        else if (target === "prev") showHistoryStep(viewIndex - 1);
+        else if (target === "next") showHistoryStep(viewIndex + 1);
+        else if (target === "last") showHistoryStep(max);
+        if (viewIndex !== oldIdx) playSound("move");
+    }
     if (reviewMode) {
         const max = analysisSteps.length - 1;
         if (target === "first") showReviewStep(0);
