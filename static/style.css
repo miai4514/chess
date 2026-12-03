@@ -134,6 +134,27 @@ body {
 /* Pătrate evidențiate pentru premove (roșu Chess.com) */
 .sq-premove {
     box-shadow: inset 0 0 0 100px rgba(244, 42, 50, 0.52);
+
+    /* Culorile pătratelor în funcție de gradul mutării la analiză */
+    .sq-review-Best {
+        box-shadow: inset 0 0 0 100px rgba(130, 205, 71, 0.68);
+    }
+
+    .sq-review-Good {
+        box-shadow: inset 0 0 0 100px rgba(168, 208, 141, 0.58);
+    }
+
+    .sq-review-Inaccuracy {
+        box-shadow: inset 0 0 0 100px rgba(241, 196, 15, 0.58);
+    }
+
+    .sq-review-Mistake {
+        box-shadow: inset 0 0 0 100px rgba(230, 126, 34, 0.62);
+    }
+
+    .sq-review-Blunder {
+        box-shadow: inset 0 0 0 100px rgba(231, 76, 60, 0.68);
+    }
 }
 
 .sq-check {

@@ -105,33 +105,52 @@ function getSquareCenter(sq) {
     };
 }
 
+function drawArrow(layer, fromSq, toSq, color, markerId) {
+    const from = getSquareCenter(fromSq);
+    const to = getSquareCenter(toSq);
+    if (!from || !to) return;
+
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return;
+
+    const ux = dx / len;
+    const uy = dy / len;
+
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", from.x);
+    line.setAttribute("y1", from.y);
+    line.setAttribute("x2", to.x - ux * 14);
+    line.setAttribute("y2", to.y - uy * 14);
+    line.setAttribute("stroke", color);
+    line.setAttribute("stroke-width", "10");
+    line.setAttribute("stroke-linecap", "round");
+    line.setAttribute("marker-end", `url(#${markerId})`);
+    layer.appendChild(line);
+}
+
 function renderArrows() {
     const layer = document.getElementById("arrows-layer");
     layer.innerHTML = "";
 
+    // Săgeată verde pentru cea mai bună mutare în modul de analiză
+    if (reviewMode) {
+        const step = analysisSteps[reviewIndex];
+        if (step && step.best_move && step.best_move !== step.uci) {
+            drawArrow(
+                layer,
+                step.best_move.slice(0, 2),
+                step.best_move.slice(2, 4),
+                "#2ecc71",
+                "arrowhead-green"
+            );
+        }
+    }
+
+    // Săgețile portocalii desenate de jucător cu click dreapta
     for (const arrow of userArrows) {
-        const from = getSquareCenter(arrow.from);
-        const to = getSquareCenter(arrow.to);
-        if (!from || !to) continue;
-
-        const dx = to.x - from.x;
-        const dy = to.y - from.y;
-        const len = Math.hypot(dx, dy);
-        if (len < 1) continue;
-
-        const ux = dx / len;
-        const uy = dy / len;
-
-        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-        line.setAttribute("x1", from.x);
-        line.setAttribute("y1", from.y);
-        line.setAttribute("x2", to.x - ux * 14);
-        line.setAttribute("y2", to.y - uy * 14);
-        line.setAttribute("stroke", "#ffaa00");
-        line.setAttribute("stroke-width", "10");
-        line.setAttribute("stroke-linecap", "round");
-        line.setAttribute("marker-end", "url(#arrowhead)");
-        layer.appendChild(line);
+        drawArrow(layer, arrow.from, arrow.to, "#ffaa00", "arrowhead");
     }
 }
 
@@ -148,14 +167,17 @@ function updateMoveCounter(index, total) {
 
 function renderBoardEffects() {
     const $squares = $("#board .square-55d63");
-    $squares.removeClass("sq-selected sq-last-move sq-check sq-premove");
+    $squares.removeClass(
+        "sq-selected sq-last-move sq-check sq-premove sq-review-Best sq-review-Good sq-review-Inaccuracy sq-review-Mistake sq-review-Blunder"
+    );
     $squares.find(".move-dot, .capture-ring").remove();
 
     if (reviewMode) {
         const step = analysisSteps[reviewIndex];
         if (step && step.uci) {
-            $(`#board .square-${step.uci.slice(0, 2)}`).addClass("sq-last-move");
-            $(`#board .square-${step.uci.slice(2, 4)}`).addClass("sq-last-move");
+            const cls = step.label ? `sq-review-${step.label}` : "sq-last-move";
+            $(`#board .square-${step.uci.slice(0, 2)}`).addClass(cls);
+            $(`#board .square-${step.uci.slice(2, 4)}`).addClass(cls);
         }
         return;
     }
@@ -426,10 +448,11 @@ function showReviewStep(index) {
     reviewIndex = Math.max(0, Math.min(analysisSteps.length - 1, index));
     const step = analysisSteps[reviewIndex];
 
-    clearArrows();
+    userArrows = [];
     board.position(step.fen, false);
     updateMoveCounter(reviewIndex, analysisSteps.length - 1);
     renderBoardEffects();
+    renderArrows();
     updateEvalBar(step.eval_cp, step.eval_text);
 
     const moveEl = document.getElementById("review-move");
@@ -451,6 +474,15 @@ function showReviewStep(index) {
     }
 }
 
+function exitReview() {
+    reviewMode = false;
+    document.getElementById("review-panel").classList.add("hidden");
+    updateEvalBar(0, "0.0");
+    renderArrows();
+    if (currentState) {
+        showHistoryStep(currentState.fens.length - 1);
+    }
+}
 function exitReview() {
     reviewMode = false;
     document.getElementById("review-panel").classList.add("hidden");
