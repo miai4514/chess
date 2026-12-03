@@ -49,6 +49,14 @@ function getLegalTargets(fromSquare) {
     return Array.from(targets);
 }
 
+function getReviewUci(step) {
+    if (step && step.uci) return step.uci;
+    if (reviewIndex > 0 && currentState && currentState.moves) {
+        return currentState.moves[reviewIndex - 1] || null;
+    }
+    return null;
+}
+
 // Verifică forma mișcării piesei pentru premove (ignorând piesele din cale)
 function isValidPremove(piece, from, to) {
     if (!piece || from === to) return false;
@@ -137,7 +145,8 @@ function renderArrows() {
     // Săgeată verde pentru cea mai bună mutare în modul de analiză
     if (reviewMode) {
         const step = analysisSteps[reviewIndex];
-        if (step && step.best_move && step.best_move !== step.uci) {
+        const uci = getReviewUci(step);
+        if (step && step.best_move && step.best_move !== uci) {
             drawArrow(
                 layer,
                 step.best_move.slice(0, 2),
@@ -165,19 +174,30 @@ function updateMoveCounter(index, total) {
     }
 }
 
+const REVIEW_COLORS = {
+    best: "rgba(130, 205, 71, 0.72)",
+    good: "rgba(168, 208, 141, 0.65)",
+    inaccuracy: "rgba(241, 196, 15, 0.65)",
+    mistake: "rgba(230, 126, 34, 0.68)",
+    blunder: "rgba(231, 76, 60, 0.72)",
+};
+
 function renderBoardEffects() {
     const $squares = $("#board .square-55d63");
-    $squares.removeClass(
-        "sq-selected sq-last-move sq-check sq-premove sq-review-Best sq-review-Good sq-review-Inaccuracy sq-review-Mistake sq-review-Blunder"
-    );
+    $squares.removeClass("sq-selected sq-last-move sq-check sq-premove");
+    $squares.css("box-shadow", "");
     $squares.find(".move-dot, .capture-ring").remove();
 
     if (reviewMode) {
         const step = analysisSteps[reviewIndex];
-        if (step && step.uci) {
-            const cls = step.label ? `sq-review-${step.label}` : "sq-last-move";
-            $(`#board .square-${step.uci.slice(0, 2)}`).addClass(cls);
-            $(`#board .square-${step.uci.slice(2, 4)}`).addClass(cls);
+        const uci = getReviewUci(step);
+        if (step && uci && uci.length >= 4) {
+            const key = (step.label || "").toLowerCase().trim();
+            const color = REVIEW_COLORS[key] || "rgba(255, 255, 51, 0.45)";
+            const fromSq = uci.slice(0, 2).toLowerCase();
+            const toSq = uci.slice(2, 4).toLowerCase();
+            $(`#board .square-${fromSq}`).css("box-shadow", `inset 0 0 0 100px ${color}`);
+            $(`#board .square-${toSq}`).css("box-shadow", `inset 0 0 0 100px ${color}`);
         }
         return;
     }
@@ -192,13 +212,11 @@ function renderBoardEffects() {
 
     if (!isLivePosition()) return;
 
-    // Evidențiază premove-ul salvat
     if (premove) {
         $(`#board .square-${premove.from}`).addClass("sq-premove");
         $(`#board .square-${premove.to}`).addClass("sq-premove");
     }
 
-    // Evidențiază regele în șah
     if (currentState.status === "check" || currentState.status === "checkmate") {
         const kingCode = currentState.turn === "white" ? "wK" : "bK";
         const pos = board.position();
@@ -210,7 +228,6 @@ function renderBoardEffects() {
         }
     }
 
-    // Evidențiază piesa selectată (și punctele doar când e rândul tău)
     if (selectedSquare) {
         $(`#board .square-${selectedSquare}`).addClass("sq-selected");
 
@@ -447,6 +464,7 @@ function updateUI(state) {
 function showReviewStep(index) {
     reviewIndex = Math.max(0, Math.min(analysisSteps.length - 1, index));
     const step = analysisSteps[reviewIndex];
+    const uci = getReviewUci(step);
 
     userArrows = [];
     board.position(step.fen, false);
@@ -466,7 +484,7 @@ function showReviewStep(index) {
             `Mutarea ${step.move_number} (${step.player}): <strong>${step.san}</strong>` +
             `<span class="badge badge-${step.label}">${step.label}</span>`;
 
-        if (step.best_move && step.best_move !== step.uci) {
+        if (step.best_move && step.best_move !== uci) {
             bestEl.textContent = `Cea mai bună mutare era: ${step.best_move} | Eval: ${step.eval_text}`;
         } else {
             bestEl.textContent = `Ai jucat cea mai bună mutare! | Eval: ${step.eval_text}`;
@@ -479,14 +497,6 @@ function exitReview() {
     document.getElementById("review-panel").classList.add("hidden");
     updateEvalBar(0, "0.0");
     renderArrows();
-    if (currentState) {
-        showHistoryStep(currentState.fens.length - 1);
-    }
-}
-function exitReview() {
-    reviewMode = false;
-    document.getElementById("review-panel").classList.add("hidden");
-    updateEvalBar(0, "0.0");
     if (currentState) {
         showHistoryStep(currentState.fens.length - 1);
     }
