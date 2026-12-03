@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ro">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Șah 1v1</title>
+  <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css" />
+  <link rel="stylesheet" href="/static/style.css?v=4" />
+</head>
+
+<body>
+  <div class="layout">
+    <div class="left-col">
+      <div class="board-row">
+        <div class="eval-bar" id="eval-bar">
+          <div class="eval-fill" id="eval-fill"></div>
+          <div class="eval-text" id="eval-text">0.0</div>
+        </div>
+
+        <div class="board-wrap">
+          <div id="board"></div>
+          <svg id="arrow-overlay">
+            <defs>
+              <marker id="arrowhead" markerUnits="userSpaceOnUse" markerWidth="24" markerHeight="24" refX="10" refY="12"
+                orient="auto">
+                <polygon points="0,0 24,12 0,24" fill="#ffaa00" />
+              </marker>
+            </defs>
+            <g id="arrows-layer"></g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="header">
+        <div id="player-info">Conectare...</div>
+        <div id="status">Se încarcă...</div>
+      </div>
+
+      <div class="nav-bar">
+        <button id="first-btn" title="Început">«</button>
+        <button id="prev-btn" title="Mutarea anterioară">‹</button>
+        <span id="move-counter">Start</span>
+        <button id="next-btn" title="Mutarea următoare">›</button>
+        <button id="last-btn" title="Prezent">»</button>
+      </div>
+
+      <div class="controls">
+        <button id="reset-btn">Meci nou</button>
+        <button id="analyze-btn">Analizează partida</button>
+      </div>
+
+      <div class="review-panel hidden" id="review-panel">
+        <div class="accuracy-row">
+          <span>Alb: <strong id="white-acc">-</strong>%</span>
+          <span>Negru: <strong id="black-acc">-</strong>%</span>
+        </div>
+
+        <div class="review-info">
+          <div id="review-move">Poziția de start</div>
+          <div id="review-best"></div>
+        </div>
+
+        <button id="exit-review-btn">Ieși din analiză</button>
+      </div>
+
+      <div class="moves-box">
+        <strong>Mutări:</strong>
+        <div id="moves">-</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+  <script src="/static/app.js?v=4"></script>
+</body>
+
+</html>
