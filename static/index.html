@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>chess.com</title>
   <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=7" />
+  <link rel="stylesheet" href="/static/style.css?v=8" />
 </head>
 
 <body>
@@ -55,6 +55,18 @@
         <button id="reset-btn">Meci nou</button>
         <button id="analyze-btn">Analizează partida</button>
       </div>
+      <div id="promo-modal" class="promo-modal hidden">
+        <div class="promo-box">
+          <p>Alege piesa pentru promovare:</p>
+          <div class="promo-options">
+            <button type="button" class="promo-btn" data-piece="q"><img id="promo-q" alt="Regină" /></button>
+            <button type="button" class="promo-btn" data-piece="r"><img id="promo-r" alt="Turn" /></button>
+            <button type="button" class="promo-btn" data-piece="b"><img id="promo-b" alt="Nebun" /></button>
+            <button type="button" class="promo-btn" data-piece="n"><img id="promo-n" alt="Cal" /></button>
+          </div>
+          <button type="button" id="promo-cancel">Anulează</button>
+        </div>
+      </div>
 
       <div class="review-panel hidden" id="review-panel">
         <div class="accuracy-row">
@@ -79,7 +91,7 @@
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 
 </html>

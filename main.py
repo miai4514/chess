@@ -2,6 +2,7 @@ import chess
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+
 from analyzer import analyze_game
 
 app = FastAPI()
@@ -11,43 +12,46 @@ board = chess.Board()
 moves = []
 fens = [board.fen()]
 players = {"white": None, "black": None}
+rematch_requested_by = None
 
 
 def get_game_state():
-    status = "playing"
-    winner = None
-
     if board.is_checkmate():
         status = "checkmate"
         winner = "black" if board.turn == chess.WHITE else "white"
     elif (
         board.is_stalemate()
         or board.is_insufficient_material()
-        or board.is_repetition(3)
-        or board.is_fifty_moves()
+        or board.can_claim_draw()
     ):
         status = "draw"
+        winner = None
     elif board.is_check():
         status = "check"
+        winner = None
+    else:
+        status = "ongoing"
+        winner = None
 
     return {
         "type": "state",
         "fen": board.fen(),
         "fens": fens,
+        "moves": moves,
+        "legal_moves": [m.uci() for m in board.legal_moves],
         "turn": "white" if board.turn == chess.WHITE else "black",
         "status": status,
         "winner": winner,
-        "moves": moves,
-        "legal_moves": [m.uci() for m in board.legal_moves],
         "players_connected": sum(1 for p in players.values() if p is not None),
+        "rematch_requested_by": rematch_requested_by,
     }
 
 
-async def broadcast(data: dict):
+async def broadcast(message: dict):
     for ws in list(players.values()):
         if ws is not None:
             try:
-                await ws.send_json(data)
+                await ws.send_json(message)
             except Exception:
                 pass
 
@@ -57,8 +61,16 @@ async def index():
     return FileResponse("static/index.html")
 
 
+@app.post("/analyze")
+async def analyze():
+    if not moves:
+        return {"error": "Nu există mutări de analizat încă."}
+    return analyze_game(moves)
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
+    global rematch_requested_by
     await ws.accept()
 
     if players["white"] is None:
@@ -98,6 +110,7 @@ async def websocket_endpoint(ws: WebSocket):
                     pass
 
                 if move is not None:
+                    rematch_requested_by = None
                     board.push(move)
                     moves.append(move.uci())
                     fens.append(board.fen())
@@ -106,17 +119,29 @@ async def websocket_endpoint(ws: WebSocket):
                     await ws.send_json(state)
 
             elif data.get("type") == "reset":
-                board.reset()
-                moves.clear()
-                fens.clear()
-                fens.append(board.fen())
+                connected_count = sum(1 for p in players.values() if p is not None)
+
+                if connected_count < 2:
+                    board.reset()
+                    moves.clear()
+                    fens.clear()
+                    fens.append(board.fen())
+                    rematch_requested_by = None
+                elif rematch_requested_by is None:
+                    rematch_requested_by = color
+                elif rematch_requested_by == color:
+                    rematch_requested_by = None
+                else:
+                    board.reset()
+                    moves.clear()
+                    fens.clear()
+                    fens.append(board.fen())
+                    rematch_requested_by = None
+
                 await broadcast(get_game_state())
 
     except WebSocketDisconnect:
         players[color] = None
+        if rematch_requested_by == color:
+            rematch_requested_by = None
         await broadcast(get_game_state())
-
-
-@app.post("/analyze")
-def analyze():
-    return analyze_game(list(moves))

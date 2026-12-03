@@ -319,3 +319,88 @@ body {
     max-height: 280px;
     overflow-y: auto;
 }
+
+.promo-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.promo-modal.hidden {
+    display: none;
+}
+
+.promo-box {
+    background: #2c2b29;
+    color: #fff;
+    padding: 16px 20px;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.promo-box p {
+    margin: 0 0 12px 0;
+    font-weight: bold;
+}
+
+.promo-options {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
+.promo-btn {
+    width: 64px;
+    height: 64px;
+    padding: 6px;
+    background: #3d3b38;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.promo-btn:hover {
+    background: #4e4c48;
+    border-color: #82cd47;
+}
+
+.promo-btn img {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+#promo-cancel {
+    padding: 6px 14px;
+    background: #444;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+#promo-cancel:hover {
+    background: #555;
+}
+#moves {
+    white-space: pre-line;
+    max-height: 220px;
+    overflow-y: auto;
+    font-family: monospace;
+    line-height: 1.5;
+}
+
+#reset-btn.rematch-incoming {
+    background-color: #e74c3c;
+    color: #ffffff;
+}
+
+#reset-btn.rematch-incoming:hover {
+    background-color: #c0392b;
+}

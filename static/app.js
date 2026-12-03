@@ -5,6 +5,7 @@ let myColor = null;
 let currentState = null;
 let selectedSquare = null;
 let premove = null;
+let pendingPromotion = null;
 let viewIndex = 0;
 
 let reviewMode = false;
@@ -106,6 +107,35 @@ function getLegalTargets(fromSquare) {
         }
     }
     return Array.from(targets);
+}
+function isPromotionMove(fromSq, toSq) {
+    if (!currentState || !currentState.legal_moves) return false;
+    const prefix = fromSq + toSq;
+    return currentState.legal_moves.some(
+        (uci) => uci.length === 5 && uci.startsWith(prefix)
+    );
+}
+
+function openPromotionMenu(fromSq, toSq) {
+    pendingPromotion = { from: fromSq, to: toSq };
+    const color = myColor === "white" ? "w" : "b";
+    const base = "https://chessboardjs.com/img/chesspieces/wikipedia/";
+
+    document.getElementById("promo-q").src = `${base}${color}Q.png`;
+    document.getElementById("promo-r").src = `${base}${color}R.png`;
+    document.getElementById("promo-b").src = `${base}${color}B.png`;
+    document.getElementById("promo-n").src = `${base}${color}N.png`;
+
+    document.getElementById("promo-modal").classList.remove("hidden");
+}
+
+function closePromotionMenu(restoreBoard = false) {
+    pendingPromotion = null;
+    document.getElementById("promo-modal").classList.add("hidden");
+    if (restoreBoard && currentState) {
+        board.position(currentState.fen, false);
+        renderBoardEffects();
+    }
 }
 
 function getReviewUci(step) {
@@ -322,6 +352,12 @@ function trySendMove(fromSq, toSq) {
     const targets = getLegalTargets(fromSq);
     if (!targets.includes(toSq)) return false;
 
+    if (isPromotionMove(fromSq, toSq)) {
+        openPromotionMenu(fromSq, toSq);
+        clearSelection();
+        return true;
+    }
+
     ws.send(JSON.stringify({ type: "move", move: fromSq + toSq }));
     clearSelection();
     return true;
@@ -472,8 +508,20 @@ function updateEvalBar(cp, text) {
     document.getElementById("eval-text").textContent = text;
 }
 
-function updateUI(state) {
+function formatMoves(moves) {
+    if (!moves || moves.length === 0) return "-";
 
+    const lines = [];
+    for (let i = 0; i < moves.length; i += 2) {
+        const round = i / 2 + 1;
+        const whiteMove = moves[i];
+        const blackMove = moves[i + 1] || "";
+        lines.push(`${round}. ${whiteMove}${blackMove ? "   " + blackMove : ""}`);
+    }
+    return lines.join("\n");
+}
+
+function updateUI(state) {
     const prevState = currentState;
     const prevPos = board.position();
     const soundKind = detectMoveSound(prevState, prevPos, state);
@@ -485,9 +533,12 @@ function updateUI(state) {
     if (soundKind) {
         playSound(soundKind);
     }
-    currentState = state;
-    selectedSquare = null;
-    clearArrows();
+
+    // Dacă tocmai s-a resetat partida, ieșim automat din analiză / promovare
+    if (prevState && prevState.moves.length > 0 && state.moves.length === 0) {
+        if (reviewMode) exitReview();
+        closePromotionMenu(false);
+    }
 
     if (state.moves.length === 0 || isGameOver()) {
         premove = null;
@@ -519,7 +570,23 @@ function updateUI(state) {
         statusEl.textContent = turnText + checkText;
     }
 
-    document.getElementById("moves").textContent = state.moves.length ? state.moves.join("  ") : "-";
+    // Afișare mutări numerotate pe runde (1. alb   negru)
+    const movesEl = document.getElementById("moves");
+    movesEl.textContent = formatMoves(state.moves);
+    movesEl.scrollTop = movesEl.scrollHeight;
+
+    // Starea butonului de Meci nou
+    const resetBtn = document.getElementById("reset-btn");
+    resetBtn.classList.remove("rematch-incoming");
+
+    if (state.rematch_requested_by && state.rematch_requested_by !== myColor) {
+        resetBtn.textContent = "Accepți meci nou?";
+        resetBtn.classList.add("rematch-incoming");
+    } else if (state.rematch_requested_by === myColor) {
+        resetBtn.textContent = "Cerere trimisă...";
+    } else {
+        resetBtn.textContent = "Meci nou";
+    }
 
     // Execută premove-ul automat dacă tocmai a venit rândul tău și mutarea e legală
     if (!reviewMode && premove && state.turn === myColor && !isGameOver()) {
@@ -531,7 +598,6 @@ function updateUI(state) {
         }
     }
 }
-
 function showReviewStep(index) {
     reviewIndex = Math.max(0, Math.min(analysisSteps.length - 1, index));
     const step = analysisSteps[reviewIndex];
@@ -591,21 +657,7 @@ function navigateTo(target) {
         else if (target === "last") showHistoryStep(max);
         if (viewIndex !== oldIdx) playSound("move");
     }
-    if (reviewMode) {
-        const max = analysisSteps.length - 1;
-        if (target === "first") showReviewStep(0);
-        else if (target === "prev") showReviewStep(reviewIndex - 1);
-        else if (target === "next") showReviewStep(reviewIndex + 1);
-        else if (target === "last") showReviewStep(max);
-    } else if (currentState && currentState.fens) {
-        const max = currentState.fens.length - 1;
-        if (target === "first") showHistoryStep(0);
-        else if (target === "prev") showHistoryStep(viewIndex - 1);
-        else if (target === "next") showHistoryStep(viewIndex + 1);
-        else if (target === "last") showHistoryStep(max);
-    }
 }
-
 ws.onmessage = (event) => {
     const data = JSON.parse(event.data);
 
@@ -626,11 +678,6 @@ ws.onmessage = (event) => {
     }
 };
 
-document.getElementById("reset-btn").addEventListener("click", () => {
-    premove = null;
-    exitReview();
-    ws.send(JSON.stringify({ type: "reset" }));
-});
 
 document.getElementById("analyze-btn").addEventListener("click", async () => {
     const btn = document.getElementById("analyze-btn");
@@ -671,4 +718,21 @@ document.getElementById("exit-review-btn").addEventListener("click", exitReview)
 document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") navigateTo("prev");
     if (e.key === "ArrowRight") navigateTo("next");
+});
+document.querySelectorAll(".promo-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        if (!pendingPromotion) return;
+        const piece = btn.getAttribute("data-piece");
+        const moveUci = pendingPromotion.from + pendingPromotion.to + piece;
+        closePromotionMenu(false);
+        ws.send(JSON.stringify({ type: "move", move: moveUci }));
+    });
+});
+
+document.getElementById("promo-cancel").addEventListener("click", () => {
+    closePromotionMenu(true);
+});
+
+document.getElementById("reset-btn").addEventListener("click", () => {
+    ws.send(JSON.stringify({ type: "reset" }));
 });
